@@ -44,6 +44,7 @@ nav button{margin:0;border-radius:0;background:none;color:var(--sub);border:0;pa
  <div class="card"><h2>記録の一覧</h2><select id="l-sel"></select><div id="list"></div></div>
 </div>
 <div id="v-sum" hidden>
+<div id="s-main">
  <div class="card"><label>表示月</label><select id="m-sel"></select>
   <div class="kv"><span>収入</span><b id="s-in" class="inc"></b></div><div class="kv"><span>支出</span><b id="s-out" class="neg"></b></div>
   <div class="kv"><span>収支</span><b id="s-net" class="big"></b></div></div>
@@ -51,6 +52,19 @@ nav button{margin:0;border-radius:0;background:none;color:var(--sub);border:0;pa
  <div class="card"><h2>カード引落予定</h2><div id="s-bill"></div></div>
  <div class="card"><h2>毎月の固定費</h2><div id="s-fx"></div></div>
  <div class="card"><h2>口座残高</h2><div id="s-acc"></div></div>
+</div>
+<div id="s-past" hidden>
+ <div style="display:flex;align-items:center;gap:6px;margin:6px 0 -4px"><button id="sp-back" class="sec" style="width:auto;margin:0;padding:6px 12px;border:0;background:none;color:var(--ac);font-weight:600">‹ 集計</button><b style="font-size:17px">過去の請求</b></div>
+ <div class="card" id="sp-cardc"><label>カード</label><select id="sp-card"></select></div>
+ <div class="card" id="sp-edit" hidden style="border-color:var(--ac)"><h2 id="sp-et"></h2>
+  <div class="kv"><span>記録から計算した額</span><b id="sp-calc"></b></div>
+  <label>実際に引き落とされた額(円)</label><input type="number" inputmode="numeric" id="sp-amt">
+  <div class="kv" style="margin-top:8px"><span>差額</span><b id="sp-diff"></b></div>
+  <p class="sub" id="sp-note"></p>
+  <div class="row"><button id="sp-save">保存</button><button class="sec" id="sp-undo" style="margin-top:12px">修正取り消し</button></div>
+  <button class="sec" id="sp-close">閉じる</button></div>
+ <div id="sp-list"></div>
+</div>
 </div>
 <div id="v-graph" hidden>
 <div id="g-main">
@@ -132,6 +146,10 @@ nav button{margin:0;border-radius:0;background:none;color:var(--sub);border:0;pa
   <p class="sub">実際の残高と、その残高を確かめた日を入れます。その日より後の記録だけが、残高に反映されます。同じ日の記録は、すでに残高に含まれているものとして、数えません。カードは、未払いの額をマイナスで入れます(例: −64,900)。空にすると、その口座は「0円から、すべての記録を足す」計算になります。</p></div>
 </div>
 </main>
+<div id="toast" hidden style="position:fixed;left:16px;right:16px;bottom:calc(70px + env(safe-area-inset-bottom));max-width:608px;margin:0 auto;background:var(--card);border:1px solid var(--ac);border-radius:14px;padding:12px 14px;display:flex;align-items:center;gap:10px;box-shadow:0 6px 20px rgba(0,0,0,.35);opacity:0;transition:opacity .25s;z-index:20">
+ <div style="width:26px;height:26px;border-radius:50%;background:var(--ac);color:#fff;display:flex;align-items:center;justify-content:center;font-weight:700;flex:none">✓</div>
+ <div style="flex:1;min-width:0"><b id="toast-t"></b><div class="sub" id="toast-s" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></div></div>
+ <button id="toast-u" style="width:auto;margin:0;padding:6px 4px;background:none;border:0;color:var(--ac);font-weight:600;white-space:nowrap">取り消す</button></div>
 <nav><button data-v="add" class="on">記録</button><button data-v="sum">集計</button><button data-v="graph">グラフ</button><button data-v="save">貯金</button><button data-v="set">設定</button></nav>
 <style>textarea{width:100%;font:inherit;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--tx)}</style>
 <script>
@@ -268,12 +286,30 @@ function cycles(){const out=[],t=today();
   D.recs.forEach(r=>{if(r.acc!==c)return;{const e=eff(r.type);if(e==='in')add(r.date,-r.amt);else add(r.date,r.amt)}});
   Object.entries(map).forEach(([pi,amt])=>{const pay=toDate(+pi,g.pay);
    const manual=D.recs.filter(r=>eff(r.type)==='move'&&r.to===c&&r.acc===g.from&&Math.abs(dd(r.date,pay))<=5).reduce((s,r)=>s+r.amt,0);
-   out.push({card:c,pay,amt,manual,rem:Math.max(0,amt-manual),done:pay<t,from:g.from})})});
+   const calc=Math.max(0,amt-manual),k=c+'|'+pay,ad=(D.billAdj||{})[k],done=pay<t;
+   out.push({card:c,pay,amt,manual,calc,key:k,adj:done&&ad!==undefined,rem:done&&ad!==undefined?ad:calc,done,from:g.from})})});
  return out.sort((a,b)=>a.pay.localeCompare(b.pay))}
+function pastBills(cy){return(cy||cycles()).filter(x=>x.done&&(x.amt>0||x.adj)).reverse()}
+let spKey=null;
+function showPast(on){$('s-main').hidden=on;$('s-past').hidden=!on;spKey=null;if(on)renderPast();scrollTo(0,0)}
+function renderPast(){if($('s-past').hidden)return;const kc=$('sp-card').value;$('sp-card').innerHTML='<option value="">すべてのカード</option>'+D.card.map(c=>`<option>${esc(c)}</option>`).join('');$('sp-card').value=kc;$('sp-cardc').hidden=D.card.length<2;
+ const ls=pastBills().filter(x=>!$('sp-card').value||x.card===$('sp-card').value);let html='',yr='';
+ ls.forEach(x=>{const y=x.pay.slice(0,4);if(y!==yr){if(yr)html+='</div>';html+=`<div class="card"><h2>${y}年</h2>`;yr=y}
+  html+=`<div class="kv"><span>${esc(x.pay.slice(5).replace('-','/'))} ${esc(x.card)}<div class="sub">${esc(x.from)} → ${esc(x.card)}・${x.adj?'<span style="color:var(--ac)">実際額に修正済</span>':'引落済'}</div>${x.manual?`<div class="sub">手入力の振替 ${yen(x.manual)} を差し引き済み</div>`:''}</span><span style="text-align:right;white-space:nowrap"><b>${yen(x.rem)}</b>${x.adj?`<div class="sub"><s>${yen(x.calc)}</s></div>`:''}<div class="sub" style="color:var(--ac);cursor:pointer" data-bk="${esc(x.key)}">編集</div></span></div>`});
+ $('sp-list').innerHTML=html?html+'</div>':'<div class="card"><p class="sub">過去の請求はまだありません</p></div>';
+ const x=spKey&&ls.concat(pastBills()).find(b=>b.key===spKey);$('sp-edit').hidden=!x;if(x){$('sp-et').textContent=`${x.pay.slice(5).replace('-','/')} ${x.card} の請求を直す`;$('sp-calc').textContent=yen(x.calc);$('sp-undo').hidden=!x.adj;spDiff()}}
+function spDiff(){const x=pastBills().find(b=>b.key===spKey);if(!x)return;const v=$('sp-amt').value===''?x.calc:Math.round(+$('sp-amt').value),d=v-x.calc;
+ $('sp-diff').textContent=(d>0?'+':'')+yen(d);$('sp-diff').className=d>0?'neg':d<0?'inc':'';
+ $('sp-note').textContent=d===0?'計算した額と同じです。':d>0?`${x.from}の残高が ${yen(d)} 減り、${x.card}の未払いが ${yen(d)} 減ります。記録そのものは変わりません。`:`${x.from}の残高が ${yen(-d)} 増え、${x.card}の未払いが ${yen(-d)} 増えます。記録そのものは変わりません。`}
+// ---- 記録完了の通知 ----
+let toastT=null,lastAdded=null,undoFn=null;
+function toast(title,sub,undo){const el=$('toast');$('toast-t').textContent=title;$('toast-s').textContent=sub;undoFn=undo;$('toast-u').hidden=!undo;el.hidden=false;
+ requestAnimationFrame(()=>el.style.opacity=1);clearTimeout(toastT);toastT=setTimeout(hideToast,3000)}
+function hideToast(){const el=$('toast');el.style.opacity=0;setTimeout(()=>{if(el.style.opacity==='0')el.hidden=true},250);undoFn=null}
 function typeUi(){const t=$('f-type').value,e=eff(t);$('w-to').style.display=e==='move'?'':'none';$('l-cat').textContent=e==='move'||e==='adj'?'親細目(任意)':'親細目';$('f-eff').textContent=EFFL[e]}
 function render(){
  const lm=$('l-sel').value;let rs=D.recs.map((r,i)=>({...r,i})).filter(r=>!lm||ym(r.date)===lm).sort((a,b)=>b.date.localeCompare(a.date)||b.i-a.i);if(!lm)rs=rs.slice(0,30);
- $('list').innerHTML=rs.map(r=>`<div class="rec"><div><div>${esc(r.date.slice(5))} ${esc(r.cat||'')}${r.sub?'／'+esc(r.sub):''}</div><div class="sub">${esc(r.type)}・${esc(r.acc)}${r.to?'→'+esc(r.to):''}${r.memo?'・'+esc(r.memo):''}</div></div>
+ $('list').innerHTML=rs.map(r=>`<div class="rec"${r.i===lastAdded?' style="background:color-mix(in srgb,var(--ac) 16%,transparent);border-radius:8px;padding-left:6px;padding-right:6px;transition:background .6s"':''}><div><div>${esc(r.date.slice(5))} ${esc(r.cat||'')}${r.sub?'／'+esc(r.sub):''}</div><div class="sub">${esc(r.type)}・${esc(r.acc)}${r.to?'→'+esc(r.to):''}${r.memo?'・'+esc(r.memo):''}</div></div>
   <div style="text-align:right"><b class="${eff(r.type)==='out'?'neg':eff(r.type)==='in'?'inc':''}">${yen(r.amt)}</b><button class="x" data-edit="${r.i}">編集</button><button class="x" data-del="${r.i}">削除</button></div></div>`).join('')||'<p class="sub">まだ記録がありません</p>';
  $('cnt').textContent=`記録 ${D.recs.length} 件`;remindUi();renderSave();
  summary();
@@ -286,8 +322,8 @@ function summary(){
  $('s-fx').innerHTML=fx.length?`<div class="kv"><span>毎月の合計</span><b>${yen(ft)}</b></div><div class="kv"><span>年間にすると</span><b>${yen(ft*12)}</b></div><div class="kv"><span>${m}の固定費</span><b>${yen(fm)}${out?' <span class="sub">(支出の'+Math.round(fm/out*100)+'%)</span>':''}</b></div>`+[...fx].sort((a,b)=>b.amt-a.amt).map(f=>`<div style="margin-top:8px"><div class="kv" style="border:0;padding-bottom:0"><span>${esc(f.name)}</span><span>${yen(f.amt)}</span></div><div class="bar" style="width:${f.amt/fmx*100}%"></div></div>`).join(''):'<p class="sub">固定費は「設定」で登録できます</p>';
  charts(m,inc,out);
  const cy=cycles(),bal=calcBal(null,cy);
- const up=cy.filter(x=>!x.done),dn=cy.filter(x=>x.done&&x.rem>0).slice(-2);
- $('s-bill').innerHTML=[...up.slice(0,4),...dn.reverse()].map(x=>`<div class="kv"><span>${esc(x.pay.slice(5).replace('-','/'))} ${esc(x.card)}${x.done?'<span class="sub">(引落済)</span>':''}<div class="sub">${esc(x.from)} → ${esc(x.card)}</div>${x.manual?'<div class="sub">請求 '+yen(x.amt)+'、手入力の振替 '+yen(x.manual)+'</div>':''}</span><b>${yen(x.rem)}</b></div>`).join('')||'<p class="sub">引落予定はありません</p>';
+ const up=cy.filter(x=>!x.done),dn=pastBills(cy);
+ $('s-bill').innerHTML=up.slice(0,4).map(x=>`<div class="kv"><span>${esc(x.pay.slice(5).replace('-','/'))} ${esc(x.card)}<div class="sub">${esc(x.from)} → ${esc(x.card)}</div>${x.manual?'<div class="sub">請求 '+yen(x.amt)+'、手入力の振替 '+yen(x.manual)+'</div>':''}</span><b>${yen(x.rem)}</b></div>`).join('')+(up.length?'':'<p class="sub">引落予定はありません</p>')+(dn.length?`<div class="mrow" id="go-past" style="padding:12px 0 4px;border:0;${up.length?'border-top:1px solid var(--line);':''}"><div class="t"><div>過去の請求</div><div class="sub">直近 ${esc(dn[0].pay.slice(5).replace('-','/'))} ${esc(dn[0].card)} ${yen(dn[0].rem)}</div></div><div class="chev">›</div></div>`:'');
  $('s-acc').innerHTML=Object.entries(bal).map(([a,v])=>`<div class="kv"><span>${esc(a)}${D.card.includes(a)?'<span class="sub">(未払い)</span>':''}${D.acc.includes(a)?'':'<div class="sub">一覧にない口座です。「設定」→「口座とカード」の「編集」で、正しい口座にまとめられます。</div>'}</span><b class="${v<0?'neg':''}">${yen(v)}</b></div>`).join('');
  {let tot=0,unpaid=0;Object.entries(bal).forEach(([a,v])=>{if(D.card.includes(a))unpaid+=v;else tot+=v});const af=tot+unpaid;
   $('s-tot').innerHTML=`<div><div class="kv"><span><b>口座の合計</b></span><b class="${tot<0?'neg':''}">${yen(tot)}</b></div>
@@ -333,8 +369,20 @@ let editing=null,fromSearch=false;
 function setEdit(i){editing=i;$('b-add').textContent=i===null?'追加':'更新';$('b-cancel').hidden=i===null}
 $('b-cancel').onclick=()=>{setEdit(null);$('f-amt').value='';$('f-sub').value='';$('f-memo').value='';syncSub('');if(fromSearch)backToSearch()};
 $('b-add').onclick=()=>{const av=$('f-amt').value.trim(),amt=Math.round(+av);if(!$('f-date').value||av===''||isNaN(amt)||amt<0)return alert('日付と金額を入れてください');
- const t=$('f-type').value;const nr={date:$('f-date').value,type:t,acc:$('f-acc').value,to:eff(t)==='move'?$('f-to').value:'',cat:$('f-cat').value,sub:$('f-sub').value.trim(),amt,memo:$('f-memo').value};if(nr.sub&&nr.cat&&!subsOf(nr.cat).includes(nr.sub))subsOf(nr.cat).push(nr.sub);if(editing!==null)D.recs[editing]=nr;else D.recs.push(nr);setEdit(null);
- save();$('f-amt').value='';$('f-sub').value='';$('f-memo').value='';fill();render();if(fromSearch)backToSearch()};
+ const t=$('f-type').value;const nr={date:$('f-date').value,type:t,acc:$('f-acc').value,to:eff(t)==='move'?$('f-to').value:'',cat:$('f-cat').value,sub:$('f-sub').value.trim(),amt,memo:$('f-memo').value};if(nr.sub&&nr.cat&&!subsOf(nr.cat).includes(nr.sub))subsOf(nr.cat).push(nr.sub);const wasEdit=editing,prev=editing!==null?D.recs[editing]:null;if(editing!==null)D.recs[editing]=nr;else D.recs.push(nr);lastAdded=wasEdit!==null?wasEdit:D.recs.length-1;setEdit(null);
+ save();$('f-amt').value='';$('f-sub').value='';$('f-memo').value='';fill();render();
+ const label=[nr.cat,nr.sub].filter(Boolean).join('／')||nr.type;
+ toast(wasEdit!==null?'更新しました':'記録しました',`${label} ${yen(nr.amt)}`,()=>{if(wasEdit!==null){D.recs[wasEdit]=prev}else{const i=D.recs.lastIndexOf(nr);if(i>=0)D.recs.splice(i,1)}lastAdded=null;save();fill();render();renderSearch();toast('取り消しました',`${label} ${yen(nr.amt)}`,null)});
+ setTimeout(()=>{lastAdded=null;render()},2000);
+ if(fromSearch)backToSearch()};
+$('s-bill').onclick=e=>{if(e.target.closest('#go-past'))showPast(true)};
+$('sp-back').onclick=()=>showPast(false);$('sp-card').onchange=()=>{spKey=null;renderPast()};
+$('sp-list').onclick=e=>{const k=e.target.dataset.bk;if(!k)return;spKey=k;const x=pastBills().find(b=>b.key===k);$('sp-amt').value=x.rem;renderPast();$('sp-edit').scrollIntoView({block:'start'})};
+$('sp-amt').oninput=spDiff;$('sp-close').onclick=()=>{spKey=null;renderPast()};
+$('sp-save').onclick=()=>{const x=pastBills().find(b=>b.key===spKey);if(!x)return;const av=$('sp-amt').value.trim(),v=Math.round(+av);if(av===''||isNaN(v)||v<0)return alert('実際に引き落とされた額を入れてください');
+ D.billAdj=D.billAdj||{};if(v===x.calc)delete D.billAdj[x.key];else D.billAdj[x.key]=v;save();spKey=null;summary();renderPast();toast('請求額を保存しました',`${x.pay.slice(5).replace('-','/')} ${x.card} ${yen(v)}`,null)};
+$('sp-undo').onclick=()=>{const x=pastBills().find(b=>b.key===spKey);if(!x||!confirm('修正を取り消して、記録から計算した額に戻しますか?'))return;delete D.billAdj[x.key];save();spKey=null;summary();renderPast();toast('修正を取り消しました',`${x.pay.slice(5).replace('-','/')} ${x.card} ${yen(x.calc)}`,null)};
+$('toast-u').onclick=()=>{const f=undoFn;hideToast();if(f)f()};
 $('f-type').onchange=typeUi;
 $('f-cat').onchange=()=>{$('f-sub').value='';subUi()};
 $('f-subsel').onchange=()=>{const v=$('f-subsel').value;if(v==='__o'){$('f-sub').value='';$('f-sub').hidden=false;$('f-sub').focus()}else{$('f-sub').value=v;$('f-sub').hidden=true}};
@@ -403,7 +451,7 @@ function editRec(i){const r=D.recs[i];$('f-date').value=r.date;$('f-type').value
 $('list').onclick=e=>{const ed=e.target.dataset.edit;if(ed!==undefined){fromSearch=false;editRec(+ed);return}
  const i=e.target.dataset.del;if(i!==undefined&&confirm('この記録を削除しますか?')){D.recs.splice(+i,1);setEdit(null);save();fill();render()}};
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));
- ['add','sum','graph','save','set'].forEach(v=>$('v-'+v).hidden=v!==b.dataset.v);if(b.dataset.v==='set')showSec('');if(b.dataset.v==='graph'&&!fromSearch)showGSearch(false);if(b.dataset.v!=='add'&&editing!==null&&fromSearch){}if(b.dataset.v==='sum'||b.dataset.v==='graph')summary();if(b.dataset.v==='save')renderSave()});
+ ['add','sum','graph','save','set'].forEach(v=>$('v-'+v).hidden=v!==b.dataset.v);if(b.dataset.v==='set')showSec('');if(b.dataset.v==='sum')showPast(false);if(b.dataset.v==='graph'&&!fromSearch)showGSearch(false);if(b.dataset.v!=='add'&&editing!==null&&fromSearch){}if(b.dataset.v==='sum'||b.dataset.v==='graph')summary();if(b.dataset.v==='save')renderSave()});
 $('b-goal').onclick=()=>{const amt=Math.round(+$('g-amt').value),name=$('g-name').value.trim();if(!name||!amt||!$('g-due').value||!$('g-acc').value)return alert('名前・金額・期限・口座を入れてください');
  D.goal={name,amt,due:$('g-due').value,acc:$('g-acc').value};save();$('sv-det').open=false;renderSave()};
 $('sv-det').ontoggle=()=>{const g=D.goal;if($('sv-det').open&&g){$('g-name').value=g.name;$('g-amt').value=g.amt;$('g-due').value=g.due;$('g-acc').value=g.acc}};
