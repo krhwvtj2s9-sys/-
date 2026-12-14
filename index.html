@@ -19,7 +19,7 @@ button{background:var(--ac);color:#fff;border:0;margin-top:12px;font-weight:600}
 nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
 nav button{margin:0;border-radius:0;background:none;color:var(--sub);border:0;padding:14px 0}nav button.on{color:var(--ac)}
 .kv{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)}.kv:last-child{border:0}.kv>b{white-space:nowrap;margin-left:8px}
-.big{font-size:26px;font-weight:700}.neg{color:var(--neg)}.inc{color:var(--inc)}.sub{color:var(--sub);font-size:13px}
+.big{font-size:26px;font-weight:700}input[type=date]{-webkit-appearance:none;appearance:none;display:block;min-width:0;max-width:100%;text-align:left}input[type=date]::-webkit-date-and-time-value{text-align:left}.neg{color:var(--neg)}.inc{color:var(--inc)}.sub{color:var(--sub);font-size:13px}
 .rec{display:flex;justify-content:space-between;gap:8px;padding:9px 0;border-bottom:1px solid var(--line)}
 .rec .x{white-space:nowrap;width:auto;background:none;color:var(--sub);border:0;margin:0;padding:0 6px}
 .gauge{height:20px;border-radius:10px;background:var(--line);overflow:hidden}.gauge>div{height:100%;background:var(--ac);border-radius:10px}
@@ -30,7 +30,8 @@ nav button{margin:0;border-radius:0;background:none;color:var(--sub);border:0;pa
 .mrow .t{flex:1;min-width:0}.mrow .chev{color:var(--sub);font-size:20px}
 .bar{height:6px;background:var(--ac);border-radius:3px;margin-top:3px}
 </style></head><body><main>
-<h1>家計簿 <span class="sub">端末内のみ保存</span></h1>
+<div style="display:flex;align-items:center;justify-content:space-between;gap:10px"><h1>家計簿 <span class="sub">端末内のみ保存</span></h1>
+<button id="hdr-search" aria-label="検索" style="width:40px;height:40px;flex:none;margin:0;padding:0;border-radius:50%;background:var(--card);border:1px solid var(--line);display:flex;align-items:center;justify-content:center;color:var(--ac)"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg></button></div>
 <div id="remind" class="card" hidden style="border-color:var(--ac)"><div><b>バックアップの時期です</b></div><div class="sub" id="remind-t" style="margin:4px 0 0"></div>
  <div class="row"><button id="r-go">バックアップを書き出す</button><button class="sec" id="r-later" style="margin-top:12px">あとで</button></div></div>
 <div id="v-add">
@@ -72,12 +73,12 @@ nav button{margin:0;border-radius:0;background:none;color:var(--sub);border:0;pa
  <div class="card"><h2>収支の比率</h2><div id="g-ratio"></div></div>
  <div class="card"><h2>月ごとの収入と支出</h2><div id="g-bars"></div></div>
  <div class="card"><h2>支出の内訳</h2><select id="g-mode"><option value="cat">親細目ごと</option><option value="sub">細目ごと</option></select><div id="g-donut"></div></div>
- <div class="card" style="padding:4px 14px"><div class="mrow" id="g-go"><div class="ic">🔍</div><div class="t"><div>検索</div><div class="sub">親細目・細目ごとに記録を見る</div></div><div class="chev">›</div></div></div>
+</div>
 </div>
 <div id="g-search" hidden>
- <div style="display:flex;align-items:center;gap:6px;margin:6px 0 -4px"><button id="gs-back" class="sec" style="width:auto;margin:0;padding:6px 12px;border:0;background:none;color:var(--ac);font-weight:600">‹ グラフ</button><b style="font-size:17px">検索</b></div>
+ <div style="display:flex;align-items:center;gap:6px;margin:6px 0 -4px"><button id="gs-back" class="sec" style="width:auto;margin:0;padding:6px 12px;border:0;background:none;color:var(--ac);font-weight:600">‹ 戻る</button><b style="font-size:17px">検索</b></div>
  <div class="card">
-  <label>期間</label><select id="gs-month"></select>
+  <div class="row"><div><label>期間</label><select id="gs-month"></select></div><div><label>支払い方法(口座)</label><select id="gs-acc"></select></div></div>
   <div class="row"><div><label>親細目</label><select id="gs-cat"></select></div><div><label>細目</label><select id="gs-sub"></select></div></div>
   <label>キーワード(細目・メモ)</label><input id="gs-kw" placeholder="例: ドトール">
  </div>
@@ -100,7 +101,6 @@ nav button{margin:0;border-radius:0;background:none;color:var(--sub);border:0;pa
   <label>貯金用の口座</label><select id="g-acc"></select>
   <button id="b-goal">目標を保存</button><button class="sec" id="b-goal-del">目標を消す</button>
   <p class="sub">貯金用の口座は、「設定」の候補リストに、たとえば「貯金」を足してから選びます。その口座に、銀行口座などから「振替」で入れた分が、貯金として数えられます。</p></details>
-</div>
 <div id="v-set" hidden>
  <div id="set-menu"></div>
  <div id="set-head" hidden style="display:flex;align-items:center;gap:6px;margin:6px 0 -4px"><button id="set-back" class="sec" style="width:auto;margin:0;padding:6px 12px;border:0;background:none;color:var(--ac);font-weight:600">‹ 設定</button><b id="set-title" style="font-size:17px"></b></div>
@@ -404,15 +404,20 @@ $('b-smove').onclick=()=>{const from=$('sc-cat').value,to=$('smove-to').value,x=
  smoveSub=null;$('smove-box').hidden=true;save();fill();render();alert(`${n}件を移しました`)};
 $('b-ns').onclick=()=>{const c=$('sc-cat').value,n=$('ns-name').value.trim();if(!c)return alert('先に親細目を作ってください');if(!n)return alert('名前を入れてください');const l=subsOf(c);if(l.includes(n))return alert('同じ名前があります');l.push(n);save();$('ns-name').value='';fill()};
 // ---- 検索 ----
-function showGSearch(on){selMode=false;sel.clear();$('g-main').hidden=on;$('g-search').hidden=!on;if(on){gsFill();renderSearch()}scrollTo(0,0)}
-function gsFill(){const km=$('gs-month').value,kc=$('gs-cat').value;
+let prevView='add';const VIEWS=['add','sum','graph','save','set'];
+function showGSearch(on,keep){selMode=false;sel.clear();
+ if(on){if(!keep){const cur=VIEWS.find(v=>!$('v-'+v).hidden);if(cur)prevView=cur}VIEWS.forEach(v=>$('v-'+v).hidden=true);$('g-search').hidden=false;gsFill();renderSearch()}
+ else{$('g-search').hidden=true;$('v-'+prevView).hidden=false;document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x.dataset.v===prevView))}
+ $('hdr-search').style.background=on?'color-mix(in srgb,var(--ac) 25%,var(--card))':'var(--card)';scrollTo(0,0)}
+function gsFill(){const km=$('gs-month').value,kc=$('gs-cat').value,ka=$('gs-acc').value;
+ $('gs-acc').innerHTML='<option value="">すべて</option>'+usedAccs().map(a=>`<option>${esc(a)}</option>`).join('');$('gs-acc').value=usedAccs().includes(ka)?ka:'';
  $('gs-month').innerHTML='<option value="">すべての期間</option>'+months().map(m=>`<option>${m}</option>`).join('');$('gs-month').value=km;
  $('gs-cat').innerHTML='<option value="">すべて</option>'+usedCats().map(c=>`<option>${esc(c)}</option>`).join('')+'<option value="__n">親細目なし</option>';$('gs-cat').value=kc;gsSubFill()}
 function gsSubFill(){const c=$('gs-cat').value,ks=$('gs-sub').value,set=new Set(c&&c!=='__n'?subsOf(c):[]);
  D.recs.forEach(r=>{if((!c||(c==='__n'?!r.cat:r.cat===c))&&r.sub)set.add(r.sub)});
  $('gs-sub').innerHTML='<option value="">すべて</option>'+[...set].map(x=>`<option>${esc(x)}</option>`).join('')+'<option value="__n">細目なし</option>';$('gs-sub').value=[...set,'__n'].includes(ks)?ks:''}
-function renderSearch(){if($('g-search').hidden)return;const m=$('gs-month').value,c=$('gs-cat').value,sb=$('gs-sub').value,kw=$('gs-kw').value.trim().toLowerCase();
- const rs=D.recs.map((r,i)=>({...r,i})).filter(r=>(!m||ym(r.date)===m)&&(!c||(c==='__n'?!r.cat:r.cat===c))&&(!sb||(sb==='__n'?!r.sub:r.sub===sb))&&(!kw||((r.sub||'')+' '+(r.memo||'')).toLowerCase().includes(kw))).sort((a,b)=>b.date.localeCompare(a.date)||b.i-a.i);
+function renderSearch(){if($('g-search').hidden)return;const ac=$('gs-acc').value,m=$('gs-month').value,c=$('gs-cat').value,sb=$('gs-sub').value,kw=$('gs-kw').value.trim().toLowerCase();
+ const rs=D.recs.map((r,i)=>({...r,i})).filter(r=>(!m||ym(r.date)===m)&&(!ac||r.acc===ac)&&(!c||(c==='__n'?!r.cat:r.cat===c))&&(!sb||(sb==='__n'?!r.sub:r.sub===sb))&&(!kw||((r.sub||'')+' '+(r.memo||'')).toLowerCase().includes(kw))).sort((a,b)=>b.date.localeCompare(a.date)||b.i-a.i);
  let out=0,inc=0;rs.forEach(r=>{const e=eff(r.type);if(e==='out')out+=r.amt;else if(e==='in')inc+=r.amt});
  $('gs-sum').innerHTML=`<div class="kv"><span>件数</span><b>${rs.length}件</b></div><div class="kv"><span>支出の合計</span><b class="neg">${yen(out)}</b></div>${inc?`<div class="kv"><span>収入の合計</span><b class="inc">${yen(inc)}</b></div>`:''}`;
  const showBrk=!!c&&!sb;$('gs-brk-c').hidden=!showBrk;
@@ -428,9 +433,9 @@ function gbSubFill(){const gc=$('gb-cat').value,c=gc==='__n'?'':gc||($('gs-cat')
  $('gb-sub').innerHTML='<option value="">変えない</option><option value="__n">なし</option>'+l.map(x=>`<option>${esc(x)}</option>`).join('')+'<option value="__o">手入力</option>';
  $('gb-sub').value=[...l,'__n','__o'].includes(ks)?ks:'';$('gb-subin').hidden=$('gb-sub').value!=='__o'}
 function selUi(){$('gs-selbtn').textContent=selMode?'完了':'選択';$('gs-bulk').hidden=!selMode;$('gs-selcnt').textContent=`${sel.size}件を選択中`;$('gs-all').textContent=gsLast.length&&gsLast.every(i=>sel.has(i))?'選択を解除':'すべて選択'}
-function backToSearch(){fromSearch=false;document.querySelector('nav button[data-v=graph]').click();showGSearch(true)}
-$('g-go').onclick=()=>showGSearch(true);$('gs-back').onclick=()=>showGSearch(false);
-$('gs-month').onchange=renderSearch;$('gs-cat').onchange=()=>{gsSubFill();renderSearch()};$('gs-sub').onchange=renderSearch;$('gs-kw').oninput=renderSearch;
+function backToSearch(){fromSearch=false;showGSearch(true,true)}
+$('hdr-search').onclick=()=>{if($('g-search').hidden)showGSearch(true);else showGSearch(false)};$('gs-back').onclick=()=>showGSearch(false);
+$('gs-month').onchange=renderSearch;$('gs-acc').onchange=renderSearch;$('gs-cat').onchange=()=>{gsSubFill();renderSearch()};$('gs-sub').onchange=renderSearch;$('gs-kw').oninput=renderSearch;
 $('gs-brk').onclick=e=>{const r=e.target.closest('[data-gsub]');if(r){$('gs-sub').value=r.dataset.gsub;renderSearch()}};
 $('gs-selbtn').onclick=()=>{selMode=!selMode;sel.clear();if(selMode)gbFill();renderSearch()};
 $('gs-all').onclick=()=>{const all=gsLast.every(i=>sel.has(i));gsLast.forEach(i=>all?sel.delete(i):sel.add(i));renderSearch()};
@@ -451,7 +456,7 @@ function editRec(i){const r=D.recs[i];$('f-date').value=r.date;$('f-type').value
 $('list').onclick=e=>{const ed=e.target.dataset.edit;if(ed!==undefined){fromSearch=false;editRec(+ed);return}
  const i=e.target.dataset.del;if(i!==undefined&&confirm('この記録を削除しますか?')){D.recs.splice(+i,1);setEdit(null);save();fill();render()}};
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{document.querySelectorAll('nav button').forEach(x=>x.classList.toggle('on',x===b));
- ['add','sum','graph','save','set'].forEach(v=>$('v-'+v).hidden=v!==b.dataset.v);if(b.dataset.v==='set')showSec('');if(b.dataset.v==='sum')showPast(false);if(b.dataset.v==='graph'&&!fromSearch)showGSearch(false);if(b.dataset.v!=='add'&&editing!==null&&fromSearch){}if(b.dataset.v==='sum'||b.dataset.v==='graph')summary();if(b.dataset.v==='save')renderSave()});
+ ['add','sum','graph','save','set'].forEach(v=>$('v-'+v).hidden=v!==b.dataset.v);if(b.dataset.v==='set')showSec('');if(b.dataset.v==='sum')showPast(false);$('g-search').hidden=true;$('hdr-search').style.background='var(--card)';if(b.dataset.v!=='add'&&editing!==null&&fromSearch){}if(b.dataset.v==='sum'||b.dataset.v==='graph')summary();if(b.dataset.v==='save')renderSave()});
 $('b-goal').onclick=()=>{const amt=Math.round(+$('g-amt').value),name=$('g-name').value.trim();if(!name||!amt||!$('g-due').value||!$('g-acc').value)return alert('名前・金額・期限・口座を入れてください');
  D.goal={name,amt,due:$('g-due').value,acc:$('g-acc').value};save();$('sv-det').open=false;renderSave()};
 $('sv-det').ontoggle=()=>{const g=D.goal;if($('sv-det').open&&g){$('g-name').value=g.name;$('g-amt').value=g.amt;$('g-due').value=g.due;$('g-acc').value=g.acc}};
